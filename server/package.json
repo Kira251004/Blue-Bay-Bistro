@@ -1,0 +1,14 @@
+{
+  "name": "blue-bay-bistro-server",
+  "version": "1.0.0",
+  "description": "Blue Bay Bistro REST API (Node.js + Express + MongoDB)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}
