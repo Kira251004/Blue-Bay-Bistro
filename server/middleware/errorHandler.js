@@ -18,6 +18,10 @@ export function errorHandler(err, req, res, next) {
   if (err.name === 'CastError') {
     return res.status(400).json({ message: `Invalid id: ${err.value}` });
   }
+  // The request body isn't valid JSON (e.g. a typo in the test file)
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ message: 'Request body is not valid JSON' });
+  }
   // A unique field (email, dish name) already exists
   if (err.code === 11000) {
     return res.status(409).json({ message: `${Object.keys(err.keyValue)[0]} already exists` });

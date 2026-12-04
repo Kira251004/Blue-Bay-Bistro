@@ -2,6 +2,8 @@
 ### Click "Send Request" above any request to run it.
 
 @baseUrl = http://localhost:5000/api
+# Token saved from the login request below (log in first)
+@alex = {{alexLogin.response.body.token}}
 
 ### Health check
 GET {{baseUrl}}/health
@@ -55,3 +57,37 @@ Content-Type: application/json
 
 ### 11. Unknown URL → 404
 GET {{baseUrl}}/pizza
+
+############################## AUTH ##############################
+
+### 12. Register a new customer → 201
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{ "name": "Alex", "email": "alex@srms.com", "password": "alex123" }
+
+### 13. Log in (saves the token as "alex") → 200
+# @name alexLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "alex@srms.com", "password": "alex123" }
+
+### 14. Who am I? (sends the token) → 200
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{alex}}
+
+### 15. Who am I WITHOUT a token → 401
+GET {{baseUrl}}/auth/me
+
+### 16. Wrong password → 401
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "alex@srms.com", "password": "wrong" }
+
+### 17. Bad register data → 400
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{ "name": "", "email": "not-an-email", "password": "123" }
