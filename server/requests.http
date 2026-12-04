@@ -167,3 +167,179 @@ Authorization: Bearer {{admin}}
 ### 29. Admin tries to delete themself → 400
 DELETE {{baseUrl}}/users/{{adminLogin.response.body.user._id}}
 Authorization: Bearer {{admin}}
+
+############################## ORDERS ##############################
+
+### 30. Find Fresh Lemonade (saves its id as "lemonade")
+# @name lemonade
+GET {{baseUrl}}/menu?search=lemonade
+
+### 31. Find Cheesecake (saves its id as "cheesecake")
+# @name cheesecake
+GET {{baseUrl}}/menu?search=cheesecake
+
+### 32. Find Iced Coffee, which is sold out (saves its id as "coffee")
+# @name coffee
+GET {{baseUrl}}/menu?search=iced
+
+### 33. Alex places a Delivery order → 201 (total 21.97)
+# @name newOrder
+POST {{baseUrl}}/orders
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "orderType": "Delivery", "address": "12 Maple Ave", "items": [ { "menuItem": "{{lemonade.response.body.$[0]._id}}", "qty": 2 }, { "menuItem": "{{cheesecake.response.body.$[0]._id}}", "qty": 1 } ] }
+
+### 34. Delivery without an address → 400
+POST {{baseUrl}}/orders
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "orderType": "Delivery", "items": [ { "menuItem": "{{lemonade.response.body.$[0]._id}}", "qty": 1 } ] }
+
+### 35. Order a sold-out dish → 400
+POST {{baseUrl}}/orders
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "orderType": "Pickup", "items": [ { "menuItem": "{{coffee.response.body.$[0]._id}}", "qty": 1 } ] }
+
+### 36. Alex sees only HIS orders → 200
+GET {{baseUrl}}/orders
+Authorization: Bearer {{alex}}
+
+### 37. Admin sees ALL orders (with customer names) → 200
+GET {{baseUrl}}/orders
+Authorization: Bearer {{admin}}
+
+### 38. Alex changes quantities while Pending → 200 (total 17.48)
+PUT {{baseUrl}}/orders/{{newOrder.response.body._id}}
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "items": [ { "menuItem": "{{lemonade.response.body.$[0]._id}}", "qty": 1 }, { "menuItem": "{{cheesecake.response.body.$[0]._id}}", "qty": 1 } ] }
+
+### 39. Customer tries to change the status → 403
+PATCH {{baseUrl}}/orders/{{newOrder.response.body._id}}/status
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "status": "Delivered" }
+
+### 40. Admin moves the order to Preparing → 200
+PATCH {{baseUrl}}/orders/{{newOrder.response.body._id}}/status
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "status": "Preparing" }
+
+### 41. Alex tries to change it now → 400 (kitchen already started)
+PUT {{baseUrl}}/orders/{{newOrder.response.body._id}}
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "items": [ { "menuItem": "{{lemonade.response.body.$[0]._id}}", "qty": 5 } ] }
+
+### 42. Alex tries to cancel it now → 400
+PATCH {{baseUrl}}/orders/{{newOrder.response.body._id}}/cancel
+Authorization: Bearer {{alex}}
+
+### 43. Invalid status → 400
+PATCH {{baseUrl}}/orders/{{newOrder.response.body._id}}/status
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "status": "Eaten" }
+
+### 44. Alex places a Pickup order → 201 (total 4.49, no delivery fee)
+# @name order2
+POST {{baseUrl}}/orders
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "orderType": "Pickup", "items": [ { "menuItem": "{{lemonade.response.body.$[0]._id}}", "qty": 1 } ] }
+
+### 45. Alex cancels it while Pending → 200 (status Cancelled)
+PATCH {{baseUrl}}/orders/{{order2.response.body._id}}/cancel
+Authorization: Bearer {{alex}}
+
+############################## RESERVATIONS ##############################
+
+### 46. Alex books a table → 201 "Booked! Table 1 ..."
+# @name newRes
+POST {{baseUrl}}/reservations
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "date": "2026-12-15", "time": "18:00", "guests": 4, "reservationType": "Birthday", "notes": "Window seat" }
+
+### 47. Alex books the SAME time again → 400 (double booking blocked)
+POST {{baseUrl}}/reservations
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "date": "2026-12-15", "time": "18:00", "guests": 2 }
+
+### 48. Someone else books the same time → 201 "Table 2" (next free table)
+POST {{baseUrl}}/reservations
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "date": "2026-12-15", "time": "18:00", "guests": 2 }
+
+### 49. Monday → 400 closed
+POST {{baseUrl}}/reservations
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "date": "2026-12-14", "time": "18:00", "guests": 2 }
+
+### 50. Past date → 400
+POST {{baseUrl}}/reservations
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "date": "2026-12-01", "time": "18:00", "guests": 2 }
+
+### 51. Time we don't offer → 400
+POST {{baseUrl}}/reservations
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "date": "2026-12-15", "time": "15:00", "guests": 2 }
+
+### 52. Too many guests → 400
+POST {{baseUrl}}/reservations
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "date": "2026-12-16", "time": "18:00", "guests": 12 }
+
+### 53. My reservations (Alex) → 200
+GET {{baseUrl}}/reservations
+Authorization: Bearer {{alex}}
+
+### 54. Alex changes time and guests → 200 (status back to Pending)
+PUT {{baseUrl}}/reservations/{{newRes.response.body.reservation._id}}
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "time": "19:00", "guests": 6 }
+
+### 55. Customer tries to confirm → 403
+PATCH {{baseUrl}}/reservations/{{newRes.response.body.reservation._id}}/status
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "status": "Confirmed" }
+
+### 56. Admin confirms → 200
+PATCH {{baseUrl}}/reservations/{{newRes.response.body.reservation._id}}/status
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "status": "Confirmed" }
+
+### 57. Alex cancels → 200 (status Cancelled)
+PATCH {{baseUrl}}/reservations/{{newRes.response.body.reservation._id}}/cancel
+Authorization: Bearer {{alex}}
