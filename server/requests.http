@@ -343,3 +343,56 @@ Content-Type: application/json
 ### 57. Alex cancels → 200 (status Cancelled)
 PATCH {{baseUrl}}/reservations/{{newRes.response.body.reservation._id}}/cancel
 Authorization: Bearer {{alex}}
+
+############################## EVENTS ##############################
+
+### 58. Alex requests a birthday party → 201
+# @name newEvent
+POST {{baseUrl}}/events
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "eventType": "Birthday party", "date": "2026-12-20", "time": "18:00", "guests": 20, "requirements": "Balloons and a cake", "menuSelection": ["{{lemonade.response.body.$[0]._id}}", "{{cheesecake.response.body.$[0]._id}}"] }
+
+### 59. Another event on the SAME day → 400 (room already booked)
+POST {{baseUrl}}/events
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "eventType": "Corporate event", "date": "2026-12-20", "time": "12:00", "guests": 15 }
+
+### 60. Too few guests → 400
+POST {{baseUrl}}/events
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "eventType": "Other", "date": "2026-12-22", "time": "18:00", "guests": 5 }
+
+### 61. Sold-out dish in the menu → 400
+POST {{baseUrl}}/events
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "eventType": "Other", "date": "2026-12-23", "time": "18:00", "guests": 12, "menuSelection": ["{{coffee.response.body.$[0]._id}}"] }
+
+### 62. My events (dish names shown thanks to populate) → 200
+GET {{baseUrl}}/events
+Authorization: Bearer {{alex}}
+
+### 63. Admin approves → 200
+PATCH {{baseUrl}}/events/{{newEvent.response.body.event._id}}/status
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "status": "Approved" }
+
+### 64. Alex cancels → 200
+PATCH {{baseUrl}}/events/{{newEvent.response.body.event._id}}/cancel
+Authorization: Bearer {{alex}}
+
+### 65. Now the day is free again → 201
+POST {{baseUrl}}/events
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "eventType": "Corporate event", "date": "2026-12-20", "time": "12:00", "guests": 15 }
