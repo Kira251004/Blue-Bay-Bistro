@@ -5,6 +5,9 @@ import mongoose from 'mongoose';
 import connectDB from './config/db.js';
 import User from './models/User.js';
 import MenuItem from './models/MenuItem.js';
+import Order from './models/Order.js';
+import Reservation from './models/Reservation.js';
+import Event from './models/Event.js';
 
 const menuItems = [
   // Starters
@@ -31,7 +34,9 @@ const menuItems = [
 await connectDB();
 
 // Start clean
-await Promise.all([User.deleteMany(), MenuItem.deleteMany()]);
+await Promise.all([
+  User.deleteMany(), MenuItem.deleteMany(), Order.deleteMany(), Reservation.deleteMany(), Event.deleteMany(),
+]);
 
 // create() runs the password-hashing step for each user
 await User.create([

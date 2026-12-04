@@ -396,3 +396,13 @@ Authorization: Bearer {{admin}}
 Content-Type: application/json
 
 { "eventType": "Corporate event", "date": "2026-12-20", "time": "12:00", "guests": 15 }
+
+############################## ADMIN ##############################
+
+### 66. Dashboard stats (admin) → 200
+GET {{baseUrl}}/admin/stats
+Authorization: Bearer {{admin}}
+
+### 67. Dashboard stats as a customer → 403
+GET {{baseUrl}}/admin/stats
+Authorization: Bearer {{alex}}
