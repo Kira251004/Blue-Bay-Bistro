@@ -120,3 +120,50 @@ Content-Type: application/json
 
 ### 20. Unknown URL → 404
 GET {{baseUrl}}/pizza
+
+############################## USERS ##############################
+
+### 21. All users (admin) → 200
+GET {{baseUrl}}/users
+Authorization: Bearer {{admin}}
+
+### 22. All users as a customer → 403
+GET {{baseUrl}}/users
+Authorization: Bearer {{alex}}
+
+### 23. View my own account (customer) → 200
+GET {{baseUrl}}/users/{{alexLogin.response.body.user._id}}
+Authorization: Bearer {{alex}}
+
+### 24. Customer tries to view the ADMIN's account → 403
+GET {{baseUrl}}/users/{{adminLogin.response.body.user._id}}
+Authorization: Bearer {{alex}}
+
+### 25. Update my own phone (customer) → 200
+PUT {{baseUrl}}/users/{{alexLogin.response.body.user._id}}
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "phone": "403-555-0111" }
+
+### 26. Customer tries to make themself admin → 403
+PUT {{baseUrl}}/users/{{alexLogin.response.body.user._id}}
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "role": "admin" }
+
+### 27. Register a user to delete → 201
+# @name tempUser
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{ "name": "Temp", "email": "temp@srms.com", "password": "temp123" }
+
+### 28. Admin deletes that user → 200
+DELETE {{baseUrl}}/users/{{tempUser.response.body.user._id}}
+Authorization: Bearer {{admin}}
+
+### 29. Admin tries to delete themself → 400
+DELETE {{baseUrl}}/users/{{adminLogin.response.body.user._id}}
+Authorization: Bearer {{admin}}
