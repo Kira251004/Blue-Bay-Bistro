@@ -1,93 +1,122 @@
 ### Blue Bay Bistro API: test requests
 ### Click "Send Request" above any request to run it.
+### After "npm run seed", send requests 1 and 2 first to log in and save the tokens.
 
 @baseUrl = http://localhost:5000/api
-# Token saved from the login request below (log in first)
+# Tokens saved from the login requests below (log in first)
+@admin = {{adminLogin.response.body.token}}
 @alex = {{alexLogin.response.body.token}}
 
 ### Health check
 GET {{baseUrl}}/health
 
-############################## MENU ##############################
-
-### 1. Add a dish
-# @name newDish
-POST {{baseUrl}}/menu
-Content-Type: application/json
-
-{ "name": "Fried Rice", "category": "Mains", "description": "Wok-fried rice with egg", "price": 13.5, "ingredients": ["rice", "egg"], "dietary": ["vegetarian"], "emoji": "🍚" }
-
-### 2. Get the whole menu
-GET {{baseUrl}}/menu
-
-### 3. Filter the menu
-GET {{baseUrl}}/menu?category=Mains&search=rice
-
-### 4. Get one dish
-GET {{baseUrl}}/menu/{{newDish.response.body._id}}
-
-### 5. Update a dish
-PUT {{baseUrl}}/menu/{{newDish.response.body._id}}
-Content-Type: application/json
-
-{ "price": 14.99, "available": false }
-
-### 6. Delete a dish
-DELETE {{baseUrl}}/menu/{{newDish.response.body._id}}
-
-############################## ERRORS ##############################
-
-### 7. Validation error (missing fields, price too low) → 400
-POST {{baseUrl}}/menu
-Content-Type: application/json
-
-{ "name": "Bad Dish", "price": -5 }
-
-### 8. Invalid id → 400
-GET {{baseUrl}}/menu/abc123
-
-### 9. Dish that doesn't exist (valid id format) → 404
-GET {{baseUrl}}/menu/64b000000000000000000000
-
-### 10. Duplicate name → 409 (send this one TWICE)
-POST {{baseUrl}}/menu
-Content-Type: application/json
-
-{ "name": "Test Soup", "category": "Starters", "description": "Just for testing", "price": 5 }
-
-### 11. Unknown URL → 404
-GET {{baseUrl}}/pizza
-
 ############################## AUTH ##############################
 
-### 12. Register a new customer → 201
-POST {{baseUrl}}/auth/register
+### 1. Log in as admin (saves the token as "admin")
+# @name adminLogin
+POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
-{ "name": "Alex", "email": "alex@srms.com", "password": "alex123" }
+{ "email": "admin@srms.com", "password": "admin123" }
 
-### 13. Log in (saves the token as "alex") → 200
+### 2. Log in as customer Alex (saves the token as "alex")
 # @name alexLogin
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 { "email": "alex@srms.com", "password": "alex123" }
 
-### 14. Who am I? (sends the token) → 200
+### 3. Register a new customer → 201
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{ "name": "Mia", "email": "mia@srms.com", "password": "mia123" }
+
+### 4. Who am I? → 200
 GET {{baseUrl}}/auth/me
 Authorization: Bearer {{alex}}
 
-### 15. Who am I WITHOUT a token → 401
+### 5. Who am I WITHOUT a token → 401
 GET {{baseUrl}}/auth/me
 
-### 16. Wrong password → 401
+### 6. Wrong password → 401
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 { "email": "alex@srms.com", "password": "wrong" }
 
-### 17. Bad register data → 400
+### 7. Bad register data → 400
 POST {{baseUrl}}/auth/register
 Content-Type: application/json
 
 { "name": "", "email": "not-an-email", "password": "123" }
+
+############################## MENU ##############################
+
+### 8. Get the whole menu (anyone, no token needed) → 200
+GET {{baseUrl}}/menu
+
+### 9. Filter the menu → 200
+GET {{baseUrl}}/menu?category=Mains&search=pasta
+
+### 10. Add a dish (admin) → 201
+# @name newDish
+POST {{baseUrl}}/menu
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "name": "Fried Rice", "category": "Mains", "description": "Wok-fried rice with egg", "price": 13.5, "ingredients": ["rice", "egg"], "dietary": ["vegetarian"], "emoji": "🍚" }
+
+### 11. Get one dish → 200
+GET {{baseUrl}}/menu/{{newDish.response.body._id}}
+
+### 12. Update a dish (admin) → 200
+PUT {{baseUrl}}/menu/{{newDish.response.body._id}}
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "price": 14.99, "available": false }
+
+### 13. Delete a dish (admin) → 200
+DELETE {{baseUrl}}/menu/{{newDish.response.body._id}}
+Authorization: Bearer {{admin}}
+
+############################## SECURITY CHECKS ##############################
+
+### 14. Customer tries to add a dish → 403 Admins only
+POST {{baseUrl}}/menu
+Authorization: Bearer {{alex}}
+Content-Type: application/json
+
+{ "name": "Hack Dish", "category": "Mains", "description": "Should not work", "price": 1 }
+
+### 15. No token tries to add a dish → 401 Please log in first
+POST {{baseUrl}}/menu
+Content-Type: application/json
+
+{ "name": "Hack Dish", "category": "Mains", "description": "Should not work", "price": 1 }
+
+############################## ERRORS ##############################
+
+### 16. Validation error (admin, missing fields, price too low) → 400
+POST {{baseUrl}}/menu
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "name": "Bad Dish", "price": -5 }
+
+### 17. Invalid id → 400
+GET {{baseUrl}}/menu/abc123
+
+### 18. Dish that doesn't exist → 404
+GET {{baseUrl}}/menu/64b000000000000000000000
+
+### 19. Duplicate name (Garden Salad already exists) → 409
+POST {{baseUrl}}/menu
+Authorization: Bearer {{admin}}
+Content-Type: application/json
+
+{ "name": "Garden Salad", "category": "Starters", "description": "Copy of an existing dish", "price": 9.99 }
+
+### 20. Unknown URL → 404
+GET {{baseUrl}}/pizza

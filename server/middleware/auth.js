@@ -1,4 +1,5 @@
-// middleware/auth.js: checks WHO is calling (authentication).
+// middleware/auth.js: checks WHO is calling (authentication) and
+// WHAT they're allowed to do (authorization).
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 
@@ -23,4 +24,17 @@ export async function protect(req, res, next) {
   } catch {
     return res.status(401).json({ message: 'Your session has expired, please log in again' });
   }
+}
+
+// adminOnly: use AFTER protect. Blocks customers from admin features.
+export function adminOnly(req, res, next) {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ message: 'Admins only' });
+  }
+  next();
+}
+
+// Is this the owner of the record, or an admin?
+export function isOwnerOrAdmin(user, ownerId) {
+  return user.role === 'admin' || String(ownerId) === String(user._id);
 }
