@@ -3,6 +3,7 @@ import 'dotenv/config'; // reads the .env file into process.env
 import express from 'express';
 import connectDB from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
+import userRoutes from './routes/userRoutes.js';
 import menuRoutes from './routes/menuRoutes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
@@ -21,6 +22,7 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Blue Bay Bistro API is running' });
 });
 app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
 app.use('/api/menu', menuRoutes);
 
 // ---------- Errors (must be last) ----------
