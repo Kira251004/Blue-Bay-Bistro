@@ -32,3 +32,26 @@ Content-Type: application/json
 
 ### 6. Delete a dish
 DELETE {{baseUrl}}/menu/{{newDish.response.body._id}}
+
+############################## ERRORS ##############################
+
+### 7. Validation error (missing fields, price too low) → 400
+POST {{baseUrl}}/menu
+Content-Type: application/json
+
+{ "name": "Bad Dish", "price": -5 }
+
+### 8. Invalid id → 400
+GET {{baseUrl}}/menu/abc123
+
+### 9. Dish that doesn't exist (valid id format) → 404
+GET {{baseUrl}}/menu/64b000000000000000000000
+
+### 10. Duplicate name → 409 (send this one TWICE)
+POST {{baseUrl}}/menu
+Content-Type: application/json
+
+{ "name": "Test Soup", "category": "Starters", "description": "Just for testing", "price": 5 }
+
+### 11. Unknown URL → 404
+GET {{baseUrl}}/pizza
