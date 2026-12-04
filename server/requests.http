@@ -1,0 +1,34 @@
+### Blue Bay Bistro API: test requests
+### Click "Send Request" above any request to run it.
+
+@baseUrl = http://localhost:5000/api
+
+### Health check
+GET {{baseUrl}}/health
+
+############################## MENU ##############################
+
+### 1. Add a dish
+# @name newDish
+POST {{baseUrl}}/menu
+Content-Type: application/json
+
+{ "name": "Fried Rice", "category": "Mains", "description": "Wok-fried rice with egg", "price": 13.5, "ingredients": ["rice", "egg"], "dietary": ["vegetarian"], "emoji": "🍚" }
+
+### 2. Get the whole menu
+GET {{baseUrl}}/menu
+
+### 3. Filter the menu
+GET {{baseUrl}}/menu?category=Mains&search=rice
+
+### 4. Get one dish
+GET {{baseUrl}}/menu/{{newDish.response.body._id}}
+
+### 5. Update a dish
+PUT {{baseUrl}}/menu/{{newDish.response.body._id}}
+Content-Type: application/json
+
+{ "price": 14.99, "available": false }
+
+### 6. Delete a dish
+DELETE {{baseUrl}}/menu/{{newDish.response.body._id}}
