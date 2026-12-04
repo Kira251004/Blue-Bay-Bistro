@@ -37,6 +37,24 @@ Built with **Node.js, Express 5 and MongoDB Atlas (Mongoose)**.
 
 Install the VS Code extension **REST Client**, open `requests.http`, send requests 1 and 2 to log in, then click **Send Request** on any other request.
 
+## How it works
+
+```
+REST Client / React app
+        │  HTTP request: method + URL + JSON body + token
+        ▼
+server.js ── cors, express.json (reads the body) ──► Router (routes/*.js)
+        │
+        ▼
+Middleware: protect (who are you? → creates req.user) ──► adminOnly (are you an admin?)
+        │
+        ▼
+Controller (controllers/*.js) ── uses ──► Model (models/*.js: rules) ──► MongoDB Atlas
+        │          uses helpers: isOwnerOrAdmin, bookingRules.js
+        ▼
+JSON response (200 / 201)     or     errorHandler (400 / 401 / 403 / 404 / 409 / 500)
+```
+
 ## Project structure
 
 ```
@@ -105,3 +123,4 @@ Logged-in requests need the header `Authorization: Bearer <token>`.
 ## Status codes
 
 200 OK · 201 Created · 400 Bad data · 401 Not logged in · 403 Not allowed · 404 Not found · 409 Already exists · 500 Server error
+
