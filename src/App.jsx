@@ -11,8 +11,18 @@ import Login from './pages/Login.jsx';
 import Admin from './pages/Admin.jsx';
 
 export default function App() {
-  const { user } = useApp();
+  const { user, checkingLogin } = useApp();
   const isAdmin = user !== null && user.role === 'admin';
+
+  // While we check the saved login token, show a loading message
+  // (otherwise a logged-in user would be sent to /login for a split second)
+  if (checkingLogin) {
+    return (
+      <div className="spinner-wrap">
+        <div className="spinner" /> Loading Blue Bay Bistro...
+      </div>
+    );
+  }
 
   return (
     <div className="app">

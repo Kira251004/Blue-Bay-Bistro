@@ -5,8 +5,8 @@ import MenuCard from '../components/MenuCard.jsx';
 const CATEGORIES = ['All', 'Starters', 'Mains', 'Desserts', 'Beverages'];
 
 export default function Menu() {
-  // Get the menu and the addToCart function from our shared context
-  const { menu, addToCart } = useApp();
+  // Get the menu (loaded from the database) and addToCart from our shared context
+  const { menu, addToCart, serverError } = useApp();
 
   // Each filter is a piece of state: [current value, function to change it]
   const [category, setCategory] = useState('All');
@@ -71,12 +71,14 @@ export default function Menu() {
         </div>
       </div>
 
+      {serverError && <div className="alert alert-error">{serverError}</div>}
+
       {filtered.length === 0 ? (
         <p className="empty">No dishes match your filters.</p>
       ) : (
         <div className="grid">
           {filtered.map((item) => (
-            <MenuCard key={item.id} item={item} onAdd={addToCart} />
+            <MenuCard key={item._id} item={item} onAdd={addToCart} />
           ))}
         </div>
       )}

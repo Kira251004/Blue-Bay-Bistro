@@ -3,36 +3,55 @@ import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
 
 export default function Login() {
-  const { login } = useApp();
+  const { login, register } = useApp();
   const navigate = useNavigate(); // lets us change page from code
+  const [mode, setMode] = useState('login'); // 'login' or 'register'
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false); // true while we wait for the server
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault(); // stop the browser from reloading the page
 
-    if (email === '' || password === '') {
-      setError('Please enter your email and password.');
+    // Quick check before asking the server
+    if (email === '' || password === '' || (mode === 'register' && name === '')) {
+      setError('Please fill in all the fields.');
       return;
     }
 
-    const user = login(email, password);
-    if (!user) {
-      setError('Wrong email or password.');
-      return;
+    setBusy(true);
+    setError('');
+    try {
+      // Sends the form to the backend: POST /api/auth/login or /api/auth/register
+      const user = mode === 'login' ? await login(email, password) : await register(name, email, password);
+      // Admins go to the dashboard, customers go to the menu
+      navigate(user.role === 'admin' ? '/admin' : '/menu');
+    } catch (err) {
+      setError(err.message); // the backend's message, e.g. "Wrong email or password"
+    } finally {
+      setBusy(false);
     }
+  }
 
-    // Admins go to the dashboard, customers go to the menu
-    navigate(user.role === 'admin' ? '/admin' : '/menu');
+  function switchMode() {
+    setMode(mode === 'login' ? 'register' : 'login');
+    setError('');
   }
 
   return (
     <div className="page narrow">
       <div className="card auth-card">
-        <h1>Log in</h1>
+        <h1>{mode === 'login' ? 'Log in' : 'Create an account'}</h1>
 
         <form className="form" onSubmit={handleSubmit}>
+          {mode === 'register' && (
+            <label>
+              Name
+              <input value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+          )}
           <label>
             Email
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -44,20 +63,31 @@ export default function Login() {
 
           {error && <div className="alert alert-error">{error}</div>}
 
-          <button className="btn btn-full btn-large">Log in</button>
+          <button className="btn btn-full btn-large" disabled={busy}>
+            {busy ? 'Please wait...' : mode === 'login' ? 'Log in' : 'Sign up'}
+          </button>
         </form>
 
-        <div className="demo-box">
-          <strong>Demo accounts (click to fill)</strong>
-          <div className="demo-buttons">
-            <button type="button" className="btn btn-small btn-outline" onClick={() => { setEmail('alex@srms.com'); setPassword('alex123'); }}>
-              🙂 Customer (Alex)
-            </button>
-            <button type="button" className="btn btn-small btn-outline" onClick={() => { setEmail('admin@srms.com'); setPassword('admin123'); }}>
-              👑 Admin
-            </button>
+        <p className="center">
+          {mode === 'login' ? 'New here? ' : 'Already have an account? '}
+          <button type="button" className="link-button" onClick={switchMode}>
+            {mode === 'login' ? 'Create an account' : 'Log in'}
+          </button>
+        </p>
+
+        {mode === 'login' && (
+          <div className="demo-box">
+            <strong>Demo accounts (click to fill)</strong>
+            <div className="demo-buttons">
+              <button type="button" className="btn btn-small btn-outline" onClick={() => { setEmail('alex@srms.com'); setPassword('alex123'); }}>
+                🙂 Customer (Alex)
+              </button>
+              <button type="button" className="btn btn-small btn-outline" onClick={() => { setEmail('admin@srms.com'); setPassword('admin123'); }}>
+                👑 Admin
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
