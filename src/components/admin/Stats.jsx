@@ -1,44 +1,46 @@
+import { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
+import { api } from '../../api.js';
 
 export default function Stats() {
-  const { orders, reservations, menu } = useApp();
+  const { orders, reservations, events } = useApp();
+  const [stats, setStats] = useState(null); // null = still loading
+  const [error, setError] = useState('');
 
-  // Cancelled orders don't count
-  const validOrders = orders.filter((o) => o.status !== 'Cancelled');
-  const revenue = validOrders.reduce((sum, o) => sum + o.total, 0);
+  // Ask the backend for the numbers: GET /api/admin/stats (admins only).
+  // It runs again whenever orders or bookings change, so the numbers stay live.
+  useEffect(() => {
+    api('/admin/stats')
+      .then((data) => {
+        setStats(data);
+        setError('');
+      })
+      .catch((err) => setError(err.message));
+  }, [orders, reservations, events]);
 
-  // Orders per day, e.g. { '2026-11-05': 2, '2026-11-04': 1 }
-  const perDay = {};
-  validOrders.forEach((o) => {
-    perDay[o.date] = (perDay[o.date] || 0) + 1;
-  });
+  if (error) return <div className="alert alert-error">{error}</div>;
+  if (!stats) return <div className="spinner-wrap"><div className="spinner" /> Loading stats...</div>;
 
-  // How many of each dish were sold, e.g. { 'Chicken Alfredo': 3 }
-  const sold = {};
-  validOrders.forEach((o) => {
-    o.items.forEach((item) => {
-      sold[item.name] = (sold[item.name] || 0) + item.qty;
-    });
-  });
-  // Turn it into a list of [name, count], biggest first, top 5
-  const popular = Object.entries(sold).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const topCount = popular.length > 0 ? popular[0][1] : 1;
+  const perDay = Object.entries(stats.ordersPerDay); // [['2026-12-13', 3], ...]
+  const topCount = stats.popularItems.length > 0 ? stats.popularItems[0].quantity : 1;
 
   return (
     <div className="stack">
       <div className="stat-grid">
-        <div className="stat accent"><span>Total orders</span><strong>{validOrders.length}</strong></div>
-        <div className="stat"><span>Revenue</span><strong>${revenue.toFixed(2)}</strong></div>
-        <div className="stat"><span>Pending orders</span><strong>{orders.filter((o) => o.status === 'Pending').length}</strong></div>
-        <div className="stat"><span>Reservations</span><strong>{reservations.length}</strong></div>
-        <div className="stat"><span>Sold-out dishes</span><strong>{menu.filter((m) => !m.available).length}</strong></div>
+        <div className="stat accent"><span>Total orders</span><strong>{stats.totalOrders}</strong></div>
+        <div className="stat"><span>Revenue</span><strong>${stats.revenue.toFixed(2)}</strong></div>
+        <div className="stat"><span>Pending orders</span><strong>{stats.pendingOrders}</strong></div>
+        <div className="stat"><span>Pending bookings</span><strong>{stats.pendingReservations + stats.pendingEvents}</strong></div>
+        <div className="stat"><span>Customers</span><strong>{stats.customers}</strong></div>
+        <div className="stat"><span>Menu items</span><strong>{stats.menuItems}</strong></div>
       </div>
 
       <div className="two-col">
         <div className="card">
           <h2>📅 Orders per day</h2>
+          {perDay.length === 0 && <p className="muted">No orders yet.</p>}
           <ul className="order-items">
-            {Object.entries(perDay).map(([date, count]) => (
+            {perDay.map(([date, count]) => (
               <li key={date}>
                 <span>{date}</span>
                 <span>{count} {count === 1 ? 'order' : 'orders'}</span>
@@ -49,14 +51,15 @@ export default function Stats() {
 
         <div className="card">
           <h2>🔥 Popular dishes</h2>
+          {stats.popularItems.length === 0 && <p className="muted">No dishes sold yet.</p>}
           <div className="bar-chart">
-            {popular.map(([name, count]) => (
-              <div key={name} className="bar-row">
-                <span className="bar-label">{name}</span>
+            {stats.popularItems.map((item) => (
+              <div key={item.name} className="bar-row">
+                <span className="bar-label">{item.name}</span>
                 <div className="bar-track">
-                  <div className="bar-fill" style={{ width: (count / topCount) * 100 + '%' }} />
+                  <div className="bar-fill" style={{ width: (item.quantity / topCount) * 100 + '%' }} />
                 </div>
-                <span className="bar-value">{count} sold</span>
+                <span className="bar-value">{item.quantity} sold</span>
               </div>
             ))}
           </div>

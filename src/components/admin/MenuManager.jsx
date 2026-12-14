@@ -13,10 +13,11 @@ function toList(text) {
 }
 
 export default function MenuManager() {
-  const { menu, setMenu } = useApp();
+  const { menu, addDish, updateDish, deleteDish } = useApp();
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null); // null = adding a NEW dish
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
   function handleChange(e) {
     const { name, value, type, checked } = e.target;
@@ -24,10 +25,10 @@ export default function MenuManager() {
     setForm({ ...form, [name]: type === 'checkbox' ? checked : value });
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
 
-    // Validation
+    // Quick checks before asking the server (the backend checks again)
     if (form.name.trim() === '' || form.description.trim() === '') {
       setError('Name and description are required.');
       return;
@@ -38,25 +39,39 @@ export default function MenuManager() {
       return;
     }
 
-    const dish = { ...form, price, ingredients: toList(form.ingredients), dietary: toList(form.dietary) };
+    // Only the fields the backend needs
+    const dish = {
+      name: form.name, category: form.category, price, emoji: form.emoji, description: form.description,
+      ingredients: toList(form.ingredients), dietary: toList(form.dietary),
+      available: form.available, isSpecial: form.isSpecial,
+    };
 
-    if (editingId === null) {
-      // CREATE: add a new dish with a unique id
-      setMenu([...menu, { ...dish, id: Date.now() }]);
-    } else {
-      // UPDATE: replace the dish that has this id
-      setMenu(menu.map((m) => (m.id === editingId ? { ...dish, id: editingId } : m)));
+    setBusy(true);
+    try {
+      if (editingId === null) {
+        await addDish(dish); // CREATE: POST /api/menu
+      } else {
+        await updateDish(editingId, dish); // UPDATE: PUT /api/menu/:id
+      }
+      setForm(EMPTY_FORM);
+      setEditingId(null);
+      setError('');
+    } catch (err) {
+      setError(err.message); // e.g. "name already exists"
+    } finally {
+      setBusy(false);
     }
-
-    setForm(EMPTY_FORM);
-    setEditingId(null);
-    setError('');
   }
 
   function startEdit(item) {
-    setEditingId(item.id);
+    setEditingId(item._id);
     // Put the dish into the form (arrays become "a, b" text for the inputs)
-    setForm({ ...item, price: String(item.price), ingredients: item.ingredients.join(', '), dietary: item.dietary.join(', ') });
+    setForm({
+      name: item.name, category: item.category, price: String(item.price), emoji: item.emoji,
+      description: item.description, ingredients: item.ingredients.join(', '), dietary: item.dietary.join(', '),
+      available: item.available, isSpecial: item.isSpecial,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function cancelEdit() {
@@ -65,16 +80,22 @@ export default function MenuManager() {
     setError('');
   }
 
-  function deleteDish(item) {
-    if (window.confirm('Delete ' + item.name + '?')) {
-      // DELETE: keep every dish except this one
-      setMenu(menu.filter((m) => m.id !== item.id));
+  async function handleDelete(item) {
+    if (!window.confirm('Delete ' + item.name + '?')) return;
+    try {
+      await deleteDish(item._id); // DELETE: DELETE /api/menu/:id
+    } catch (err) {
+      setError(err.message);
     }
   }
 
-  function toggleAvailable(item) {
-    // Flip available: true -> false, false -> true
-    setMenu(menu.map((m) => (m.id === item.id ? { ...m, available: !m.available } : m)));
+  async function toggleAvailable(item) {
+    try {
+      // Flip available: true -> false, false -> true (customers see it on their next refresh)
+      await updateDish(item._id, { available: !item.available });
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   return (
@@ -134,7 +155,7 @@ export default function MenuManager() {
         {error && <div className="alert alert-error">{error}</div>}
 
         <div className="actions">
-          <button className="btn">{editingId === null ? 'Add dish' : 'Save changes'}</button>
+          <button className="btn" disabled={busy}>{editingId === null ? 'Add dish' : 'Save changes'}</button>
           {editingId !== null && (
             <button type="button" className="btn btn-outline" onClick={cancelEdit}>Cancel</button>
           )}
@@ -155,7 +176,7 @@ export default function MenuManager() {
           </thead>
           <tbody>
             {menu.map((item) => (
-              <tr key={item.id}>
+              <tr key={item._id}>
                 <td>{item.emoji} <strong>{item.name}</strong> {item.isSpecial && '⭐'}</td>
                 <td>{item.category}</td>
                 <td>${item.price.toFixed(2)}</td>
@@ -167,7 +188,7 @@ export default function MenuManager() {
                 <td>
                   <div className="row-actions">
                     <button className="btn btn-small btn-outline" onClick={() => startEdit(item)}>Edit</button>
-                    <button className="btn btn-small btn-danger" onClick={() => deleteDish(item)}>Delete</button>
+                    <button className="btn btn-small btn-danger" onClick={() => handleDelete(item)}>Delete</button>
                   </div>
                 </td>
               </tr>
