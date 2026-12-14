@@ -1,35 +1,50 @@
+import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useApp } from '../context/AppContext.jsx';
+import { useApp, useAutoRefresh } from '../context/AppContext.jsx';
 
 const STEPS = ['Pending', 'Preparing', 'Ready', 'Delivered'];
 
 export default function Orders() {
-  const { orders, user } = useApp();
+  // The backend only sends THIS customer's orders, so no filtering is needed here
+  const { orders, cancelOrder } = useApp();
   const location = useLocation(); // info about this page, including "state" sent by navigate()
+  const [error, setError] = useState('');
 
-  // Only this customer's orders
-  const myOrders = orders.filter((order) => order.customer === user.name);
+  // Reload every 5 seconds, so status changes made by the admin show up live
+  useAutoRefresh(5);
+
+  async function handleCancel(id) {
+    try {
+      await cancelOrder(id); // PATCH /api/orders/:id/cancel
+      setError('');
+    } catch (err) {
+      setError(err.message); // e.g. "Only pending orders can be cancelled"
+    }
+  }
 
   return (
     <div>
       <div className="page-header">
         <h1>My Orders</h1>
+        <span className="live-dot">● Live</span>
       </div>
 
       {location.state?.justOrdered && (
         <div className="alert alert-success">✅ Order placed! We'll start preparing it soon.</div>
       )}
+      {error && <div className="alert alert-error">{error}</div>}
 
-      {myOrders.length === 0 && <p className="muted">You have no orders yet.</p>}
+      {orders.length === 0 && <p className="muted">You have no orders yet.</p>}
 
       <div className="stack">
-        {myOrders.map((order) => (
-          <div key={order.id} className="card order-card">
+        {orders.map((order) => (
+          <div key={order._id} className="card order-card">
             <div className="order-head">
               <div>
-                <h3>Order #{order.id}</h3>
+                {/* MongoDB ids are long, so we show the last 6 characters */}
+                <h3>Order #{order._id.slice(-6).toUpperCase()}</h3>
                 <span className="muted">
-                  {order.date} · {order.orderType}
+                  {new Date(order.createdAt).toLocaleString()} · {order.orderType}
                   {order.orderType === 'Delivery' && ' to ' + order.address}
                 </span>
               </div>
@@ -37,18 +52,20 @@ export default function Orders() {
             </div>
 
             {/* Progress bar: steps up to the current status are "done" */}
-            <ol className="tracker">
-              {STEPS.map((step, index) => (
-                <li key={step} className={index <= STEPS.indexOf(order.status) ? 'done' : ''}>
-                  <span className="dot">{index + 1}</span>
-                  {step}
-                </li>
-              ))}
-            </ol>
+            {order.status !== 'Cancelled' && (
+              <ol className="tracker">
+                {STEPS.map((step, index) => (
+                  <li key={step} className={index <= STEPS.indexOf(order.status) ? 'done' : ''}>
+                    <span className="dot">{index + 1}</span>
+                    {step}
+                  </li>
+                ))}
+              </ol>
+            )}
 
             <ul className="order-items">
               {order.items.map((item) => (
-                <li key={item.id}>
+                <li key={item.menuItem}>
                   <span>{item.qty} × {item.name}</span>
                   <span>${(item.price * item.qty).toFixed(2)}</span>
                 </li>
@@ -57,6 +74,12 @@ export default function Orders() {
 
             <div className="order-foot">
               <strong>Total ${order.total.toFixed(2)}</strong>
+              {/* Customers can only cancel while the kitchen hasn't started */}
+              {order.status === 'Pending' && (
+                <button className="btn btn-small btn-danger" onClick={() => handleCancel(order._id)}>
+                  Cancel order
+                </button>
+              )}
             </div>
           </div>
         ))}

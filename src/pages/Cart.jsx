@@ -10,19 +10,27 @@ export default function Cart() {
   const [orderType, setOrderType] = useState('Pickup');
   const [address, setAddress] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false); // true while the order is being sent
 
   const deliveryFee = orderType === 'Delivery' ? 5 : 0;
 
-  function handleCheckout(e) {
+  async function handleCheckout(e) {
     e.preventDefault();
     // Validation: delivery needs an address
     if (orderType === 'Delivery' && address.trim() === '') {
       setError('Please enter a delivery address.');
       return;
     }
-    placeOrder(orderType, address);
-    // Go to My Orders and tell that page we just ordered
-    navigate('/orders', { state: { justOrdered: true } });
+    setBusy(true);
+    setError('');
+    try {
+      await placeOrder(orderType, address); // POST /api/orders: saved in MongoDB
+      // Go to My Orders and tell that page we just ordered
+      navigate('/orders', { state: { justOrdered: true } });
+    } catch (err) {
+      setError(err.message); // e.g. "Sorry, Iced Coffee is sold out"
+      setBusy(false);
+    }
   }
 
   // Conditional rendering: show a different screen when the cart is empty
@@ -47,19 +55,19 @@ export default function Cart() {
         <div className="card">
           <ul className="cart-list">
             {cart.map((item) => (
-              <li key={item.id} className="cart-item">
+              <li key={item._id} className="cart-item">
                 <span className="cart-emoji">{item.emoji}</span>
                 <div className="cart-info">
                   <strong>{item.name}</strong>
                   <span className="muted">${item.price.toFixed(2)} each</span>
                 </div>
                 <div className="qty">
-                  <button onClick={() => changeQty(item.id, -1)}>−</button>
+                  <button onClick={() => changeQty(item._id, -1)}>−</button>
                   <span>{item.qty}</span>
-                  <button onClick={() => changeQty(item.id, 1)}>+</button>
+                  <button onClick={() => changeQty(item._id, 1)}>+</button>
                 </div>
                 <strong className="cart-line-total">${(item.price * item.qty).toFixed(2)}</strong>
-                <button className="icon-button" onClick={() => removeFromCart(item.id)}>🗑️</button>
+                <button className="icon-button" onClick={() => removeFromCart(item._id)}>🗑️</button>
               </li>
             ))}
           </ul>
@@ -98,8 +106,10 @@ export default function Cart() {
 
               {error && <div className="alert alert-error">{error}</div>}
 
-              <button className="btn btn-full btn-large">Place order</button>
-              <p className="muted small">Payment is simulated: pay when you pick up or get your food.</p>
+              <button className="btn btn-full btn-large" disabled={busy}>
+                {busy ? 'Placing order...' : 'Place order'}
+              </button>
+              <p className="muted small">The final price is checked by the server. Payment is simulated: pay when you pick up or get your food.</p>
             </form>
           ) : (
             <>
