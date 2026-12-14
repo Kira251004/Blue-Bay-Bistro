@@ -1,17 +1,23 @@
 import { useState } from 'react';
-import { useApp } from '../context/AppContext.jsx';
+import { useApp, useAutoRefresh } from '../context/AppContext.jsx';
 
-const TABLES = 5; // how many tables we have for each time slot
 const TIMES = ['11:00', '12:00', '13:00', '17:00', '18:00', '19:00', '20:00'];
-const EMPTY_FORM = { type: 'Table', date: '', time: '18:00', guests: 2, notes: '' };
+const OCCASIONS = ['Standard', 'Birthday', 'Anniversary', 'Business'];
+const EMPTY_FORM = { type: 'Table', occasion: 'Standard', date: '', time: '18:00', guests: 2, notes: '' };
 
 export default function Reservations() {
-  const { user, reservations, addReservation, updateReservationStatus } = useApp();
+  const { menu, reservations, events, addReservation, addEvent, cancelReservation, cancelEvent } = useApp();
   const [form, setForm] = useState(EMPTY_FORM); // ONE state object for the whole form
+  const [dishes, setDishes] = useState([]); // ids of the dishes picked for an event
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  // Reload every 5 seconds, so the admin's approvals show up live
+  useAutoRefresh(5);
 
   const today = new Date().toLocaleDateString('en-CA'); // "YYYY-MM-DD"
+  const isEvent = form.type !== 'Table';
 
   // One change handler for every input. It uses the input's "name"
   // to know which field to update, e.g. name="date" updates form.date
@@ -19,53 +25,57 @@ export default function Reservations() {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  // Checks the form. Returns an error message, or '' if everything is OK.
-  function validate() {
-    const guests = Number(form.guests);
-    const isEvent = form.type !== 'Table';
-    const active = reservations.filter((r) => r.status !== 'Cancelled');
-
-    if (form.date === '') return 'Please choose a date.';
-    if (form.date < today) return 'You cannot book a date in the past.';
-    if (new Date(form.date + 'T00:00').getDay() === 1) return 'Sorry, we are closed on Mondays.';
-    if (!isEvent && (guests < 1 || guests > 10)) return 'Tables are for 1 to 10 guests.';
-    if (isEvent && (guests < 10 || guests > 50)) return 'Events are for 10 to 50 guests.';
-
-    // Double booking: the same customer can't book the same time twice
-    const alreadyBooked = active.some((r) => r.customer === user.name && r.date === form.date && r.time === form.time);
-    if (alreadyBooked) return 'You already have a booking at that time.';
-
-    if (isEvent) {
-      // Only ONE event can use the event room per day
-      const roomTaken = active.some((r) => r.type !== 'Table' && r.date === form.date);
-      if (roomTaken) return 'Our event room is already booked that day. Please pick another date.';
-    } else {
-      // We only have 5 tables per time slot
-      const tablesTaken = active.filter((r) => r.type === 'Table' && r.date === form.date && r.time === form.time).length;
-      if (tablesTaken >= TABLES) return 'Sorry, all tables are booked at that time. Please pick another time.';
-    }
-
-    return ''; // no problems
+  // Click a dish to add it to the event menu, click again to remove it
+  function toggleDish(id) {
+    setDishes(dishes.includes(id) ? dishes.filter((d) => d !== id) : [...dishes, id]);
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
+    setError('');
     setSuccess('');
 
-    const problem = validate();
-    if (problem) {
-      setError(problem);
+    // Quick check here. The real rules (Mondays, past dates, double booking,
+    // 5 tables per time, one event per day) are checked by the backend.
+    if (form.date === '') {
+      setError('Please choose a date.');
       return;
     }
 
-    setError('');
-    addReservation({ ...form, guests: Number(form.guests) });
-    // Simulated confirmation message
-    setSuccess(`✅ Booked! ${form.type} for ${form.guests} on ${form.date} at ${form.time}. We'll confirm it soon.`);
-    setForm(EMPTY_FORM); // clear the form
+    setBusy(true);
+    try {
+      let message;
+      if (isEvent) {
+        // POST /api/events
+        message = await addEvent({
+          eventType: form.type, date: form.date, time: form.time, guests: Number(form.guests),
+          requirements: form.notes, menuSelection: dishes,
+        });
+      } else {
+        // POST /api/reservations
+        message = await addReservation({
+          date: form.date, time: form.time, guests: Number(form.guests),
+          reservationType: form.occasion, notes: form.notes,
+        });
+      }
+      setSuccess('✅ ' + message); // confirmation message from the backend
+      setForm(EMPTY_FORM);
+      setDishes([]);
+    } catch (err) {
+      setError(err.message); // e.g. "Sorry, all tables are booked at that time"
+    } finally {
+      setBusy(false);
+    }
   }
 
-  const myReservations = reservations.filter((r) => r.customer === user.name);
+  async function handleCancel(cancelFunction, id) {
+    try {
+      await cancelFunction(id);
+      setError('');
+    } catch (err) {
+      setError(err.message);
+    }
+  }
 
   return (
     <div>
@@ -83,10 +93,21 @@ export default function Reservations() {
               What are you booking?
               <select name="type" value={form.type} onChange={handleChange}>
                 <option value="Table">Table</option>
-                <option value="Birthday party">Birthday party</option>
-                <option value="Corporate event">Corporate event</option>
+                <option value="Birthday party">Birthday party (event room)</option>
+                <option value="Corporate event">Corporate event (event room)</option>
               </select>
             </label>
+
+            {!isEvent && (
+              <label>
+                Occasion
+                <select name="occasion" value={form.occasion} onChange={handleChange}>
+                  {OCCASIONS.map((o) => (
+                    <option key={o} value={o}>{o}</option>
+                  ))}
+                </select>
+              </label>
+            )}
 
             <div className="form-row">
               <label>
@@ -106,7 +127,27 @@ export default function Reservations() {
             <label>
               Number of guests
               <input type="number" name="guests" value={form.guests} onChange={handleChange} />
+              <span className="muted small">Tables: 1–10 guests · Events: 10–50 guests</span>
             </label>
+
+            {/* Events can include a menu selection */}
+            {isEvent && (
+              <div className="menu-picker">
+                <h4>Choose dishes for your event (optional)</h4>
+                <div className="chips">
+                  {menu.filter((m) => m.available).map((m) => (
+                    <button
+                      type="button"
+                      key={m._id}
+                      className={dishes.includes(m._id) ? 'chip active' : 'chip'}
+                      onClick={() => toggleDish(m._id)}
+                    >
+                      {m.emoji} {m.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <label>
               Special requests
@@ -116,26 +157,48 @@ export default function Reservations() {
             {error && <div className="alert alert-error">{error}</div>}
             {success && <div className="alert alert-success">{success}</div>}
 
-            <button className="btn btn-large">Book now</button>
+            <button className="btn btn-large" disabled={busy}>{busy ? 'Booking...' : 'Book now'}</button>
           </form>
         </div>
 
-        {/* Right: my bookings */}
+        {/* Right: my bookings, loaded from the database */}
         <div className="card">
-          <h2>My bookings</h2>
-          {myReservations.length === 0 && <p className="muted">No bookings yet.</p>}
-
+          <h2>My table reservations</h2>
+          {reservations.length === 0 && <p className="muted">No reservations yet.</p>}
           <ul className="booking-list">
-            {myReservations.map((r) => (
-              <li key={r.id}>
+            {reservations.map((r) => (
+              <li key={r._id}>
                 <div>
-                  <strong>{r.type} · {r.date} at {r.time}</strong>
-                  <span className="muted">{r.guests} guests {r.notes && '· ' + r.notes}</span>
+                  <strong>{r.date} at {r.time} · Table {r.tableNumber}</strong>
+                  <span className="muted">{r.guests} guests · {r.reservationType}{r.notes && ' · ' + r.notes}</span>
                 </div>
                 <div className="booking-actions">
                   <span className={'badge badge-' + r.status.toLowerCase()}>{r.status}</span>
                   {r.status !== 'Cancelled' && (
-                    <button className="btn btn-small btn-danger" onClick={() => updateReservationStatus(r.id, 'Cancelled')}>
+                    <button className="btn btn-small btn-danger" onClick={() => handleCancel(cancelReservation, r._id)}>
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <h2 style={{ marginTop: '1.25rem' }}>My private events</h2>
+          {events.length === 0 && <p className="muted">No events yet.</p>}
+          <ul className="booking-list">
+            {events.map((ev) => (
+              <li key={ev._id}>
+                <div>
+                  <strong>{ev.eventType} · {ev.date} at {ev.time}</strong>
+                  <span className="muted">
+                    {ev.guests} guests · {ev.menuSelection.length} dishes chosen{ev.requirements && ' · ' + ev.requirements}
+                  </span>
+                </div>
+                <div className="booking-actions">
+                  <span className={'badge badge-' + ev.status.toLowerCase()}>{ev.status}</span>
+                  {ev.status !== 'Cancelled' && (
+                    <button className="btn btn-small btn-danger" onClick={() => handleCancel(cancelEvent, ev._id)}>
                       Cancel
                     </button>
                   )}
